@@ -1,0 +1,134 @@
+
+<style>
+#erd svg { max-width: 100%; }
+#erd svg.erDiagram .divider path { stroke-opacity: 0.4; }
+#erd svg.erDiagram .row-rect-odd path,
+#erd svg.erDiagram .row-rect-odd rect,
+#erd svg.erDiagram .row-rect-even path,
+#erd svg.erDiagram .row-rect-even rect { stroke: none !important; }
+</style>
+<div id="erd" style="padding: 0.5rem 0;"></div>
+<script type="module">
+import mermaid from 'https://esm.sh/mermaid@11/dist/mermaid.esm.min.mjs';
+const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+await document.fonts.ready;
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'base',
+  fontFamily: '"Anthropic Sans", sans-serif',
+  themeVariables: {
+    darkMode: dark,
+    fontSize: '13px',
+    fontFamily: '"Anthropic Sans", sans-serif',
+    lineColor: dark ? '#9c9a92' : '#73726c',
+    textColor: dark ? '#c2c0b6' : '#3d3d3a',
+    primaryColor: dark ? '#2a2a28' : '#f1efea',
+    primaryBorderColor: dark ? '#5f5e5a' : '#b4b2a9',
+    primaryTextColor: dark ? '#c2c0b6' : '#2c2c2a',
+    edgeLabelBackground: dark ? '#1e1e1c' : '#ffffff',
+    attributeBackgroundColorEven: dark ? '#252523' : '#f8f7f4',
+    attributeBackgroundColorOdd: dark ? '#2c2c2a' : '#ffffff',
+  },
+});
+
+const diagram = `erDiagram
+  GUEST {
+    int guest_id PK
+    string first_name
+    string last_name
+    string email
+    string phone
+    string national_id
+    date created_at
+  }
+
+  ROOM_TYPE {
+    int room_type_id PK
+    string type_name
+    string description
+    decimal base_price_per_night
+    int max_occupancy
+  }
+
+  ROOM {
+    int room_id PK
+    string room_number
+    int floor
+    string status
+    int room_type_id FK
+  }
+
+  RESERVATION {
+    int reservation_id PK
+    int guest_id FK
+    int room_id FK
+    date check_in_date
+    date check_out_date
+    decimal total_price
+    string status
+    date created_at
+  }
+
+  SERVICE {
+    int service_id PK
+    string service_name
+    decimal price_per_unit
+    string description
+  }
+
+  RESERVATION_SERVICE {
+    int res_service_id PK
+    int reservation_id FK
+    int service_id FK
+    int quantity
+    decimal subtotal
+  }
+
+  PAYMENT {
+    int payment_id PK
+    int reservation_id FK
+    decimal amount
+    date payment_date
+    string method
+    string status
+  }
+
+  GUEST ||--o{ RESERVATION : "makes"
+  ROOM_TYPE ||--o{ ROOM : "categorises"
+  ROOM ||--o{ RESERVATION : "assigned to"
+  RESERVATION ||--o{ RESERVATION_SERVICE : "includes"
+  SERVICE ||--o{ RESERVATION_SERVICE : "added via"
+  RESERVATION ||--o{ PAYMENT : "paid by"
+`;
+
+try {
+  const { svg } = await mermaid.render('erd-svg', diagram);
+  document.getElementById('erd').innerHTML = svg;
+
+  document.querySelectorAll('#erd svg.erDiagram .node').forEach(node => {
+    const firstPath = node.querySelector('path[d]');
+    if (!firstPath) return;
+    const d = firstPath.getAttribute('d');
+    const nums = d.match(/-?[\d.]+/g)?.map(Number);
+    if (!nums || nums.length < 8) return;
+    const xs = [nums[0], nums[2], nums[4], nums[6]];
+    const ys = [nums[1], nums[3], nums[5], nums[7]];
+    const x = Math.min(...xs), y = Math.min(...ys);
+    const w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    rect.setAttribute('x', x); rect.setAttribute('y', y);
+    rect.setAttribute('width', w); rect.setAttribute('height', h);
+    rect.setAttribute('rx', '8');
+    for (const a of ['fill', 'stroke', 'stroke-width', 'class', 'style']) {
+      if (firstPath.hasAttribute(a)) rect.setAttribute(a, firstPath.getAttribute(a));
+    }
+    firstPath.replaceWith(rect);
+  });
+
+  document.querySelectorAll('#erd svg.erDiagram .row-rect-odd path, #erd svg.erDiagram .row-rect-even path').forEach(p => {
+    p.setAttribute('stroke', 'none');
+  });
+} catch(e) {
+  document.getElementById('erd').innerHTML = '<p style="color:var(--color-text-secondary);font-size:13px;padding:1rem;">ERD could not render — ' + e.message + '</p>';
+}
+</script>
